@@ -10,12 +10,13 @@ import shutil
 import tempfile
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import config
 from .pipeline import BrainifyError, MarketingAssistant
+from .creative import Creative, video_content, video_create, video_status
 from .review import VideoReviewer
-from .schemas import VideoMeta, MultiPostRequest, PlanRequest, PostRequest, RefineRequest, ValidateRequest
+from .schemas import ImageRequest, DesignRequest, MotionRequest, VideoCreateRequest, VideoMeta, MultiPostRequest, PlanRequest, PostRequest, RefineRequest, ValidateRequest
 from .tools import PLATFORM_LIMITS, validate_content
 
 app = FastAPI(title="Brainify AI Service", version="1.0.0")
@@ -104,3 +105,41 @@ def review_video(file: UploadFile = File(...), meta: str = Form(...)):
             raise BrainifyError(str(error)) from error
         report = VideoReviewer(llm).review(path, info)
     return {"ok": True, "report": report}
+
+
+# ---------- Designer: post designs, motion scripts, Sora videos ----------
+def creative(provider: str | None) -> Creative:
+    try:
+        return Creative(config.build_llm(provider))
+    except (RuntimeError, ValueError, ImportError) as error:
+        raise BrainifyError(str(error)) from error
+
+
+@app.post("/v1/design", dependencies=[Depends(require_key)])
+def design(req: DesignRequest):
+    return {"ok": True, **creative(req.provider).design(req.brand, req.idea, req.format, req.style, req.language, req.with_image)}
+
+
+@app.post("/v1/motion", dependencies=[Depends(require_key)])
+def motion(req: MotionRequest):
+    return {"ok": True, **creative(req.provider).motion(req.brand, req.idea, req.language)}
+
+
+@app.post("/v1/sora", dependencies=[Depends(require_key)])
+def sora_create(req: VideoCreateRequest):
+    return {"ok": True, **video_create(req.prompt, req.seconds)}
+
+
+@app.get("/v1/sora/{video_id}", dependencies=[Depends(require_key)])
+def sora_status(video_id: str):
+    return {"ok": True, **video_status(video_id)}
+
+
+@app.get("/v1/sora/{video_id}/content", dependencies=[Depends(require_key)])
+def sora_content(video_id: str):
+    return StreamingResponse(video_content(video_id), media_type="video/mp4")
+
+
+@app.post("/v1/image", dependencies=[Depends(require_key)])
+def image(req: ImageRequest):
+    return {"ok": True, "image_b64": Creative.image(req.prompt, req.format)}

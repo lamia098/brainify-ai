@@ -119,3 +119,31 @@ class VideoMeta(BaseModel):
     language: Language = "Arabic"
     goal: str = "awareness"
     provider: Optional[Provider] = None
+
+
+# ---------- Designer ----------
+class DesignRequest(BaseModel):
+    brand: Brand
+    idea: str = Field(min_length=2, max_length=1000)
+    format: Literal["square", "story"] = "square"
+    style: str = Field(default="", max_length=200)
+    language: Language = "Arabic"
+    with_image: bool = True
+    provider: Optional[Provider] = None
+
+
+class MotionRequest(BaseModel):
+    brand: Brand
+    idea: str = Field(min_length=2, max_length=1000)
+    language: Language = "Arabic"
+    provider: Optional[Provider] = None
+
+
+class VideoCreateRequest(BaseModel):
+    prompt: str = Field(min_length=4, max_length=2000)
+    seconds: int = Field(default=8, ge=4, le=12)
+
+
+class ImageRequest(BaseModel):
+    prompt: str = Field(min_length=4, max_length=2000)
+    format: Literal["square", "story"] = "story"
